@@ -1,4 +1,10 @@
-
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Expense Tracker</title>
+<style>
 * {
     margin: 0;
     padding: 0;
@@ -381,3 +387,375 @@ button.cancel-btn.show {
         flex-wrap: wrap;
     }
 }
+
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>Expense Tracker</h1>
+  <p class="subtitle">Track your income and expenses</p>
+
+  <!-- Totals -->
+  <div class="summary">
+    <div class="summary-card">
+      <h3>Income</h3>
+      <p id="income-amount">₹0.00</p>
+    </div>
+    <div class="summary-card">
+      <h3>Expense</h3>
+      <p id="expense-amount">₹0.00</p>
+    </div>
+    <div class="summary-card">
+      <h3>Balance</h3>
+      <p id="balance-amount">₹0.00</p>
+    </div>
+  </div>
+
+  <!-- Add / Edit form -->
+  <form id="tx-form">
+    <h2 id="form-heading">Add Transaction</h2>
+
+    <div class="form-row">
+      <div class="form-group full">
+        <div class="type-buttons">
+          <button type="button" class="selected" data-type="expense">Expense</button>
+          <button type="button" data-type="income">Income</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label for="amount">Amount (₹)</label>
+        <input type="number" id="amount" min="0.01" step="0.01" placeholder="e.g. 500" required>
+      </div>
+      <div class="form-group">
+        <label for="category">Category</label>
+        <select id="category" required></select>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label for="date">Date</label>
+        <input type="date" id="date" required>
+      </div>
+      <div class="form-group">
+        <label for="description">Description</label>
+        <input type="text" id="description" placeholder="Optional">
+      </div>
+    </div>
+
+    <div class="form-buttons">
+      <button type="submit" class="submit-btn" id="submit-btn">Add Transaction</button>
+      <button type="button" class="cancel-btn" id="cancel-btn">Cancel</button>
+    </div>
+  </form>
+
+  <!-- Filters -->
+  <div class="filters">
+    <button class="active" data-filter="all">All</button>
+    <button data-filter="income">Income</button>
+    <button data-filter="expense">Expense</button>
+    <select id="category-filter">
+      <option value="all">All Categories</option>
+    </select>
+  </div>
+
+  <!-- List -->
+  <div class="tx-list" id="tx-list"></div>
+
+</div>
+
+<script>
+  // Simple expense tracker app
+  // All data is stored in the browser's localStorage under this key
+  const STORAGE_KEY = "expenseTrackerData";
+
+  // categories available for each transaction type
+  const categories = {
+    expense: ["Food", "Transport", "Rent", "Bills", "Shopping", "Entertainment", "Health", "Other"],
+    income: ["Salary", "Freelance", "Gift", "Other"]
+  };
+
+  // load existing transactions from localStorage, or start with an empty array
+  let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+
+  let selectedType = "expense";   // currently selected type in the form
+  let editId = null;              // id of transaction being edited (null = adding new)
+  let currentFilter = "all";      // income / expense / all
+  let currentCategoryFilter = "all";
+
+  // grab all the elements we need
+  const form = document.getElementById("tx-form");
+  const amountInput = document.getElementById("amount");
+  const categorySelect = document.getElementById("category");
+  const dateInput = document.getElementById("date");
+  const descInput = document.getElementById("description");
+  const formHeading = document.getElementById("form-heading");
+  const submitBtn = document.getElementById("submit-btn");
+  const cancelBtn = document.getElementById("cancel-btn");
+  const categoryFilterSelect = document.getElementById("category-filter");
+  const txListEl = document.getElementById("tx-list");
+
+  // set today's date as default in the date field
+  dateInput.value = new Date().toISOString().split("T")[0];
+
+  // ---- helper: save transactions array to localStorage ----
+  function saveToStorage() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+  }
+
+  // ---- helper: format a number as Indian Rupees ----
+  function formatCurrency(amount) {
+    return "₹" + Number(amount).toLocaleString("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  // ---- fill category dropdown based on selected type ----
+  function fillCategoryOptions() {
+    categorySelect.innerHTML = "";
+    categories[selectedType].forEach(function (cat) {
+      const option = document.createElement("option");
+      option.value = cat;
+      option.textContent = cat;
+      categorySelect.appendChild(option);
+    });
+  }
+
+  // ---- update the category filter dropdown with categories currently in use ----
+  function updateCategoryFilterOptions() {
+    const usedCategories = [];
+    transactions.forEach(function (t) {
+      if (usedCategories.indexOf(t.category) === -1) {
+        usedCategories.push(t.category);
+      }
+    });
+
+    const previouslySelected = categoryFilterSelect.value;
+    categoryFilterSelect.innerHTML = '<option value="all">All Categories</option>';
+    usedCategories.sort().forEach(function (cat) {
+      const option = document.createElement("option");
+      option.value = cat;
+      option.textContent = cat;
+      categoryFilterSelect.appendChild(option);
+    });
+
+    if (usedCategories.indexOf(previouslySelected) !== -1) {
+      categoryFilterSelect.value = previouslySelected;
+    }
+  }
+
+  // ---- switch between income / expense in the form ----
+  document.querySelectorAll(".type-buttons button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".type-buttons button").forEach(function (b) {
+        b.classList.remove("selected");
+      });
+      btn.classList.add("selected");
+      selectedType = btn.dataset.type;
+      fillCategoryOptions();
+    });
+  });
+
+  // ---- filter buttons (All / Income / Expense) ----
+  document.querySelectorAll(".filters button[data-filter]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".filters button[data-filter]").forEach(function (b) {
+        b.classList.remove("active");
+      });
+      btn.classList.add("active");
+      currentFilter = btn.dataset.filter;
+      renderTransactions();
+    });
+  });
+
+  // ---- category filter dropdown ----
+  categoryFilterSelect.addEventListener("change", function () {
+    currentCategoryFilter = categoryFilterSelect.value;
+    renderTransactions();
+  });
+
+  // ---- reset the form back to "add new" state ----
+  function resetForm() {
+    editId = null;
+    formHeading.textContent = "Add Transaction";
+    submitBtn.textContent = "Add Transaction";
+    cancelBtn.classList.remove("show");
+    form.reset();
+    dateInput.value = new Date().toISOString().split("T")[0];
+    selectedType = "expense";
+    document.querySelectorAll(".type-buttons button").forEach(function (b) {
+      b.classList.toggle("selected", b.dataset.type === "expense");
+    });
+    fillCategoryOptions();
+  }
+
+  cancelBtn.addEventListener("click", resetForm);
+
+  // ---- handle form submit (both add and edit) ----
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+
+    const amountValue = parseFloat(amountInput.value);
+    if (!amountValue || amountValue <= 0) {
+      return; // ignore invalid amounts
+    }
+
+    if (editId) {
+      // editing an existing transaction
+      const tx = transactions.find(function (t) { return t.id === editId; });
+      if (tx) {
+        tx.type = selectedType;
+        tx.amount = amountValue;
+        tx.category = categorySelect.value;
+        tx.date = dateInput.value;
+        tx.description = descInput.value.trim();
+      }
+    } else {
+      // adding a new transaction
+      transactions.push({
+        id: Date.now().toString(),
+        type: selectedType,
+        amount: amountValue,
+        category: categorySelect.value,
+        date: dateInput.value,
+        description: descInput.value.trim()
+      });
+    }
+
+    saveToStorage();
+    resetForm();
+    renderTransactions();
+  });
+
+  // ---- start editing a transaction ----
+  function editTransaction(id) {
+    const tx = transactions.find(function (t) { return t.id === id; });
+    if (!tx) return;
+
+    editId = id;
+    formHeading.textContent = "Edit Transaction";
+    submitBtn.textContent = "Save Changes";
+    cancelBtn.classList.add("show");
+
+    selectedType = tx.type;
+    document.querySelectorAll(".type-buttons button").forEach(function (b) {
+      b.classList.toggle("selected", b.dataset.type === tx.type);
+    });
+    fillCategoryOptions();
+
+    amountInput.value = tx.amount;
+    categorySelect.value = tx.category;
+    dateInput.value = tx.date;
+    descInput.value = tx.description;
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // ---- delete a transaction ----
+  function deleteTransaction(id) {
+    transactions = transactions.filter(function (t) { return t.id !== id; });
+    saveToStorage();
+    renderTransactions();
+  }
+
+  // ---- update the income / expense / balance cards at the top ----
+  function updateSummary() {
+    let totalIncome = 0;
+    let totalExpense = 0;
+
+    transactions.forEach(function (t) {
+      if (t.type === "income") {
+        totalIncome += Number(t.amount);
+      } else {
+        totalExpense += Number(t.amount);
+      }
+    });
+
+    const balance = totalIncome - totalExpense;
+
+    document.getElementById("income-amount").textContent = formatCurrency(totalIncome);
+    document.getElementById("expense-amount").textContent = formatCurrency(totalExpense);
+
+    const balanceEl = document.getElementById("balance-amount");
+    balanceEl.textContent = formatCurrency(balance);
+    balanceEl.className = balance < 0 ? "negative" : "positive";
+  }
+
+  // ---- render the list of transactions, applying current filters ----
+  function renderTransactions() {
+    updateSummary();
+    updateCategoryFilterOptions();
+
+    // sort newest first
+    let list = transactions.slice().sort(function (a, b) {
+      return b.date.localeCompare(a.date);
+    });
+
+    if (currentFilter !== "all") {
+      list = list.filter(function (t) { return t.type === currentFilter; });
+    }
+    if (currentCategoryFilter !== "all") {
+      list = list.filter(function (t) { return t.category === currentCategoryFilter; });
+    }
+
+    txListEl.innerHTML = "";
+
+    if (list.length === 0) {
+      const msg = document.createElement("div");
+      msg.className = "empty-msg";
+      msg.textContent = transactions.length === 0
+        ? "No transactions yet. Add one using the form above."
+        : "No transactions match this filter.";
+      txListEl.appendChild(msg);
+      return;
+    }
+
+    list.forEach(function (t) {
+      const item = document.createElement("div");
+      item.className = "tx-item";
+
+      const sign = t.type === "income" ? "+" : "-";
+
+      item.innerHTML =
+        '<div class="tx-left">' +
+          '<span class="tx-desc">' + escapeHtml(t.description || t.category) + '</span>' +
+          '<span class="tx-meta">' + escapeHtml(t.category) + ' · ' + t.date + '</span>' +
+        '</div>' +
+        '<div class="tx-right">' +
+          '<span class="tx-amount ' + t.type + '">' + sign + ' ' + formatCurrency(t.amount) + '</span>' +
+          '<span class="tx-actions">' +
+            '<button data-action="edit" data-id="' + t.id + '">Edit</button>' +
+            '<button data-action="delete" data-id="' + t.id + '">Delete</button>' +
+          '</span>' +
+        '</div>';
+
+      txListEl.appendChild(item);
+    });
+
+    // attach click handlers for edit/delete buttons
+    txListEl.querySelectorAll('[data-action="edit"]').forEach(function (btn) {
+      btn.addEventListener("click", function () { editTransaction(btn.dataset.id); });
+    });
+    txListEl.querySelectorAll('[data-action="delete"]').forEach(function (btn) {
+      btn.addEventListener("click", function () { deleteTransaction(btn.dataset.id); });
+    });
+  }
+
+  // basic protection against HTML injection in description/category text
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // ---- initial setup on page load ----
+  fillCategoryOptions();
+  renderTransactions();
+</script>
+</body>
+</html>
