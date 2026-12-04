@@ -17,11 +17,11 @@ This is a single self-contained HTML file — no build tools, servers, or depend
 
 1. Clone or download this repository.
    ```bash
-   git clone https://github.com/<your-username>/expense-tracker-candidate-name.git
+   git clone https://github.com/crathira7687/expense-tracker-athira-c-r.git
    ```
 2. Open the project folder.
    ```bash
-   cd expense-tracker-candidate-name
+   cd expense-tracker-athira-c-r
    ```
 3. Open `expense-tracker.html` directly in any modern web browser (Chrome, Firefox, Edge, Safari).
    - Double-click the file, or
@@ -32,7 +32,7 @@ That's it — the app runs entirely in the browser, with no installation needed.
 ## Project Structure
 
 ```
-expense-tracker-candidate-name/
+expense-tracker-athira-c-r/
 ├── expense-tracker.html   # Full application (HTML + CSS + JavaScript in one file)
 └── README.md              # This file
 ```
