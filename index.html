@@ -480,8 +480,14 @@ button.cancel-btn.show {
   };
 
   // load existing transactions from localStorage, or start with an empty array
-  let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  let transactions = [];
 
+  try {
+    transactions = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  } catch (error) {
+    transactions = [];
+    localStorage.removeItem(STORAGE_KEY);
+  }
   let selectedType = "expense";   // currently selected type in the form
   let editId = null;              // id of transaction being edited (null = adding new)
   let currentFilter = "all";      // income / expense / all
